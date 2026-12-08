@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/connoryoung/awair-downloader/internal/domain"
 	_ "modernc.org/sqlite"
@@ -44,12 +45,26 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// sqliteTimeLayout is fixed-width UTC, so timestamps sort correctly as text.
+const sqliteTimeLayout = "2006-01-02T15:04:05Z"
+
+func (s *Store) LatestTimestamp() (time.Time, error) {
+	var ts sql.NullString
+	if err := s.db.QueryRow(`SELECT MAX(timestamp) FROM readings`).Scan(&ts); err != nil {
+		return time.Time{}, err
+	}
+	if !ts.Valid {
+		return time.Time{}, nil
+	}
+	return time.Parse(sqliteTimeLayout, ts.String)
+}
+
 func (s *Store) InsertReading(r domain.Reading) error {
 	_, err := s.db.Exec(
 		`INSERT OR IGNORE INTO readings
 			(timestamp, score, temp, temp_index, humid, humid_index, co2, co2_index, voc, voc_index, pm25, pm25_index)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.Timestamp.UTC().Format("2006-01-02T15:04:05Z"),
+		r.Timestamp.UTC().Format(sqliteTimeLayout),
 		r.Score,
 		r.Temp.Value, r.Temp.Index,
 		r.Humidity.Value, r.Humidity.Index,
@@ -59,3 +74,5 @@ func (s *Store) InsertReading(r domain.Reading) error {
 	)
 	return err
 }
+
+var _ domain.ReadingRepository = (*Store)(nil)

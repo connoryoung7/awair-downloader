@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/connoryoung/awair-downloader/internal/domain"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -51,6 +52,14 @@ func OpenPostgres(url string) (*PostgresStore, error) {
 
 func (s *PostgresStore) Close() error {
 	return s.db.Close()
+}
+
+func (s *PostgresStore) LatestTimestamp() (time.Time, error) {
+	var ts sql.NullTime
+	if err := s.db.QueryRow(`SELECT MAX(timestamp) FROM readings`).Scan(&ts); err != nil {
+		return time.Time{}, err
+	}
+	return ts.Time, nil
 }
 
 func (s *PostgresStore) InsertReading(r domain.Reading) error {

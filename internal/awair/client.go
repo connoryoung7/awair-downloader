@@ -126,6 +126,8 @@ func (c *Client) RawData(deviceType string, deviceID int, from, to time.Time) ([
 				"from":  []string{cursor.UTC().Format(time.RFC3339)},
 				"to":    []string{to.UTC().Format(time.RFC3339)},
 				"limit": []string{fmt.Sprint(limit)},
+				// Oldest first, so the cursor below can advance past the last reading.
+				"desc": []string{"false"},
 			}.Encode(),
 		)
 
