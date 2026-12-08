@@ -10,4 +10,4 @@ RUN go mod download
 
 COPY . .
 
-ENTRYPOINT ["go", "run", "."]
+ENTRYPOINT ["go", "run", "./cmd/downloader"]

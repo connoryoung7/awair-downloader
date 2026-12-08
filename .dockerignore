@@ -26,3 +26,6 @@ Justfile
 
 # Docker files (not needed in build context)
 Dockerfile.dev
+
+# Compose
+compose.yaml

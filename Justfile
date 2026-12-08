@@ -42,3 +42,15 @@ docker-run-dev *args:
 
 db-tail db="awair.db":
     sqlite3 -column -header {{db}} "SELECT * FROM readings ORDER BY timestamp DESC LIMIT 10"
+
+compose-up:
+    docker compose up -d --build
+
+compose-down:
+    docker compose down
+
+compose-logs:
+    docker compose logs -f downloader
+
+pg-tail:
+    docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM readings ORDER BY timestamp DESC LIMIT 10"'
