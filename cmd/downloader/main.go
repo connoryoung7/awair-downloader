@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -10,15 +11,22 @@ import (
 	"time"
 
 	"github.com/connoryoung/awair-downloader/internal/awair"
+	"github.com/connoryoung/awair-downloader/internal/domain"
 	"github.com/connoryoung/awair-downloader/internal/store"
 )
+
+type repository interface {
+	domain.ReadingRepository
+	io.Closer
+}
 
 func main() {
 	token := flag.String("token", os.Getenv("AWAIR_TOKEN"), "Awair API token (or set AWAIR_TOKEN)")
 	fromStr := flag.String("from", "", "Start time for download, e.g. 2026-03-01 (default: 24h ago)")
 	toStr := flag.String("to", "", "End time for download, e.g. 2026-03-22 (default: now)")
 	interval := flag.Duration("interval", 0, "Poll interval for continuous mode, e.g. 5m (default: one-shot download)")
-	dbPath := flag.String("db", "awair.db", "SQLite database file path")
+	dbPath := flag.String("db", "awair.db", "SQLite database file path (ignored when --database-url is set)")
+	dbURL := flag.String("database-url", os.Getenv("DATABASE_URL"), "PostgreSQL connection URL; uses PostgreSQL instead of SQLite when set (or set DATABASE_URL)")
 	flag.Parse()
 
 	if *token == "" {
@@ -39,7 +47,14 @@ func main() {
 	dev := devices[0]
 	log.Printf("using device: %s (%s/%d)", dev.Name, dev.DeviceType, dev.DeviceID)
 
-	s, err := store.Open(*dbPath)
+	var s repository
+	dest := *dbPath
+	if *dbURL != "" {
+		s, err = store.OpenPostgres(*dbURL)
+		dest = "postgres"
+	} else {
+		s, err = store.Open(*dbPath)
+	}
 	if err != nil {
 		log.Fatalf("open store: %v", err)
 	}
@@ -47,7 +62,7 @@ func main() {
 
 	if *interval > 0 {
 		// Continuous poll mode
-		log.Printf("polling every %s → %s", *interval, *dbPath)
+		log.Printf("polling every %s → %s", *interval, dest)
 		ticker := time.NewTicker(*interval)
 		defer ticker.Stop()
 
@@ -106,5 +121,5 @@ func main() {
 		}
 	}
 
-	log.Printf("done: %d readings saved to %s", len(readings), *dbPath)
+	log.Printf("done: %d readings saved to %s", len(readings), dest)
 }
